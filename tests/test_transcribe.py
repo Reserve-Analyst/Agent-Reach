@@ -622,6 +622,31 @@ class TestDownloadAudioSafety:
         with pytest.raises(tr.TranscribeError, match="private|internal|SSRF"):
             tr.download_audio("http://169.254.169.254/latest/meta-data/", tmp_path)
 
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "http://intranet/admin",
+            "http://internal/",
+            "http://consul/v1/kv/secret",
+            "http://home.arpa/admin",
+            # Ideographic full stop: folds to a trailing ASCII dot.
+            "http://localhost。/admin",
+            "http://127.0.0.1。/admin",
+        ],
+    )
+    def test_rejects_bare_internal_hostnames_before_yt_dlp(
+        self, monkeypatch, tmp_path, url
+    ):
+        monkeypatch.setattr(tr, "_require", lambda binary: None)
+
+        def should_not_run(*args, **kwargs):
+            raise AssertionError("yt-dlp must not run for private/internal URLs")
+
+        monkeypatch.setattr(tr, "_run", should_not_run)
+
+        with pytest.raises(tr.TranscribeError, match="private|internal|SSRF"):
+            tr.download_audio(url, tmp_path)
+
     def test_passes_public_url_after_end_of_options_marker(self, monkeypatch, tmp_path):
         monkeypatch.setattr(tr, "_require", lambda binary: None)
         captured = {}

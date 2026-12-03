@@ -208,6 +208,9 @@ def test_read_decodes_utf8_body():
         "http://localhost./admin",
         "http://127.0.0.1\\example.com/private",
         "https://user:password@example.com/private",
+        # Fullwidth digits with ASCII dots: only IDNA folding reveals 127.0.0.1.
+        "http://１２７.０.０.１/private",
+        "http://localhost。/admin",
     ],
 )
 def test_read_rejects_non_public_urls_before_network(url):

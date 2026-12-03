@@ -67,13 +67,25 @@ def normalize_public_http_url(url: str) -> str:
     except (TypeError, ValueError):
         raise ValueError("only public HTTP(S) URLs are allowed") from None
 
-    literal_address = _literal_ip_address(host)
     if (
         parsed.scheme.lower() not in {"http", "https"}
         or not host
         or parsed.username is not None
         or parsed.password is not None
         or "%" in host
+    ):
+        raise ValueError("only public HTTP(S) URLs are allowed")
+
+    # Inspect the host as a resolver sees it: IDNA folds Unicode lookalikes
+    # to ASCII, which can also produce new trailing dots or percent signs.
+    try:
+        host = host.encode("idna").decode("ascii").lower().rstrip(".")
+    except UnicodeError:
+        raise ValueError("only public HTTP(S) URLs are allowed") from None
+
+    literal_address = _literal_ip_address(host)
+    if (
+        "%" in host
         or host in _BLOCKED_PUBLIC_FETCH_HOSTS
         or host.endswith(_BLOCKED_PUBLIC_FETCH_SUFFIXES)
         or ("." not in host and literal_address is None)
